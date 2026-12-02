@@ -21,6 +21,7 @@ import { Route as AuthenticatedVendedorRouteImport } from './routes/_authenticat
 import { Route as LpSlugRouteImport } from './routes/lp.$slug'
 import { Route as RSlugRouteImport } from './routes/r.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminAppsRouteImport } from './routes/_authenticated/admin.apps'
 import { Route as AuthenticatedAdminCampanhasRouteImport } from './routes/_authenticated/admin.campanhas'
 import { Route as AuthenticatedAdminClientesRouteImport } from './routes/_authenticated/admin.clientes'
 import { Route as AuthenticatedAdminCobrancaRouteImport } from './routes/_authenticated/admin.cobranca'
@@ -100,6 +101,11 @@ const RSlugRoute = RSlugRouteImport.update({
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminAppsRoute = AuthenticatedAdminAppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
 const AuthenticatedAdminCampanhasRoute =
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/vendedor': typeof AuthenticatedVendedorRoute
   '/lp/$slug': typeof LpSlugRoute
   '/r/$slug': typeof RSlugRoute
+  '/admin/apps': typeof AuthenticatedAdminAppsRoute
   '/admin/campanhas': typeof AuthenticatedAdminCampanhasRoute
   '/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/admin/cobranca': typeof AuthenticatedAdminCobrancaRoute
@@ -265,6 +272,7 @@ export interface FileRoutesByTo {
   '/vendedor': typeof AuthenticatedVendedorRoute
   '/lp/$slug': typeof LpSlugRoute
   '/r/$slug': typeof RSlugRoute
+  '/admin/apps': typeof AuthenticatedAdminAppsRoute
   '/admin/campanhas': typeof AuthenticatedAdminCampanhasRoute
   '/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/admin/cobranca': typeof AuthenticatedAdminCobrancaRoute
@@ -301,6 +309,7 @@ export interface FileRoutesById {
   '/_authenticated/vendedor': typeof AuthenticatedVendedorRoute
   '/lp/$slug': typeof LpSlugRoute
   '/r/$slug': typeof RSlugRoute
+  '/_authenticated/admin/apps': typeof AuthenticatedAdminAppsRoute
   '/_authenticated/admin/campanhas': typeof AuthenticatedAdminCampanhasRoute
   '/_authenticated/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/_authenticated/admin/cobranca': typeof AuthenticatedAdminCobrancaRoute
@@ -337,6 +346,7 @@ export interface FileRouteTypes {
     | '/vendedor'
     | '/lp/$slug'
     | '/r/$slug'
+    | '/admin/apps'
     | '/admin/campanhas'
     | '/admin/clientes'
     | '/admin/cobranca'
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
     | '/vendedor'
     | '/lp/$slug'
     | '/r/$slug'
+    | '/admin/apps'
     | '/admin/campanhas'
     | '/admin/clientes'
     | '/admin/cobranca'
@@ -405,6 +416,7 @@ export interface FileRouteTypes {
     | '/_authenticated/vendedor'
     | '/lp/$slug'
     | '/r/$slug'
+    | '/_authenticated/admin/apps'
     | '/_authenticated/admin/campanhas'
     | '/_authenticated/admin/clientes'
     | '/_authenticated/admin/cobranca'
@@ -534,6 +546,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/apps': {
+      id: '/_authenticated/admin/apps'
+      path: '/apps'
+      fullPath: '/admin/apps'
+      preLoaderRoute: typeof AuthenticatedAdminAppsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/campanhas': {
@@ -687,6 +706,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminAppsRoute: typeof AuthenticatedAdminAppsRoute
   AuthenticatedAdminCampanhasRoute: typeof AuthenticatedAdminCampanhasRoute
   AuthenticatedAdminClientesRoute: typeof AuthenticatedAdminClientesRoute
   AuthenticatedAdminCobrancaRoute: typeof AuthenticatedAdminCobrancaRoute
@@ -703,6 +723,7 @@ interface AuthenticatedAdminRouteChildren {
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminAppsRoute: AuthenticatedAdminAppsRoute,
   AuthenticatedAdminCampanhasRoute: AuthenticatedAdminCampanhasRoute,
   AuthenticatedAdminClientesRoute: AuthenticatedAdminClientesRoute,
   AuthenticatedAdminCobrancaRoute: AuthenticatedAdminCobrancaRoute,

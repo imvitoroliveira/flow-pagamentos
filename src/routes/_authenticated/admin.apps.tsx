@@ -1,15 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Copy, ImageIcon, Loader2, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { deleteTvApp, saveTvApp } from "@/lib/tv-apps.functions";
+import { deleteTvApp, saveTvApp, uploadTvAppImage, discardTvAppImage } from "@/lib/tv-apps.functions";
 import {
-  APP_CATEGORIES, CATEGORY_INFO, countByCategory, FALLBACK_APPS, filterApps, formatAppTutorialMessage, isLocalApp, tutorialLines,
+  APP_CATEGORIES, CATEGORY_INFO, countByCategory, filterApps, formatAppTutorialMessage, tutorialLines,
   type AppCategory, type TvApp,
 } from "@/lib/tv-apps";
+import { TV_APP_IMAGE_BUCKET, validateAppImage } from "@/lib/tv-app-images";
 import { PageTitle } from "@/components/admin/coming-soon";
 import { Confirm } from "@/components/admin/confirm";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, Empty, ErrorState } from "./admin.index";
 
 export const Route = createFileRoute("/_authenticated/admin/apps")({
-  head: () => ({ meta: [{ title: "Biblioteca de Apps — Admin NATV" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Biblioteca de Apps — Admin NATV" }, { name: "robots", content: "noindex" }, { name: "description", content: "Catálogo de aplicativos e tutoriais de instalação NATV por dispositivo." }, { property: "og:title", content: "Biblioteca de Apps — NATV" }, { property: "og:description", content: "Aplicativos e instruções de instalação por marca de TV." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AppsPage,
 });
 
@@ -32,9 +33,9 @@ async function copy(text: string, ok: string) {
   try { await navigator.clipboard.writeText(text); toast.success(ok); } catch { toast.error("Não foi possível copiar. Selecione o texto e copie manualmente."); }
 }
 
-type Form = { id?: string; category: AppCategory; name: string; is_recommended: boolean; is_active: boolean; downloader_code: string; store_url: string; tutorial_steps: string; whatsapp_template: string; sort_order: number };
-const blank = (category: AppCategory = "samsung"): Form => ({ category, name: "", is_recommended: true, is_active: true, downloader_code: "", store_url: "", tutorial_steps: "", whatsapp_template: "", sort_order: 10 });
-const toForm = (a: TvApp): Form => ({ id: a.id, category: a.category, name: a.name, is_recommended: a.is_recommended, is_active: a.is_active, downloader_code: a.downloader_code ?? "", store_url: a.store_url ?? "", tutorial_steps: a.tutorial_steps, whatsapp_template: a.whatsapp_template ?? "", sort_order: a.sort_order });
+type Form = { image_path: string | null; image_url?: string | null; id?: string; category: AppCategory; name: string; is_recommended: boolean; is_active: boolean; downloader_code: string; store_url: string; tutorial_steps: string; whatsapp_template: string; sort_order: number };
+const blank = (category: AppCategory = "samsung"): Form => ({ image_path: null, category, name: "", is_recommended: true, is_active: true, downloader_code: "", store_url: "", tutorial_steps: "", whatsapp_template: "", sort_order: 10 });
+const toForm = (a: TvApp): Form => ({ image_path: a.image_path, image_url: a.image_url ?? null, id: a.id, category: a.category, name: a.name, is_recommended: a.is_recommended, is_active: a.is_active, downloader_code: a.downloader_code ?? "", store_url: a.store_url ?? "", tutorial_steps: a.tutorial_steps, whatsapp_template: a.whatsapp_template ?? "", sort_order: a.sort_order });
 
 function AppsPage() {
   const qc = useQueryClient();
@@ -47,17 +48,20 @@ function AppsPage() {
   const q = useQuery({
     queryKey: ["tv_apps"], staleTime: 30_000,
     queryFn: async () => {
-      // tv_apps é mais nova que os tipos gerados do Supabase
-      const sb = supabase as unknown as { from: (t: string) => { select: (c: string) => { order: (c: string, o: { ascending: boolean }) => PromiseLike<{ data: TvApp[] | null; error: Error | null }> } } };
-      const { data, error } = await sb.from("tv_apps").select("*").order("sort_order", { ascending: true });
+      const { data, error } = await supabase.from("tv_apps").select("*").order("sort_order", { ascending: true }).limit(500);
       if (error) throw error;
-      return data ?? [];
+      const paths = [...new Set((data ?? []).flatMap((a) => a.image_path ? [a.image_path] : []))];
+      const urls = new Map<string, string>();
+      if (paths.length) {
+        const signed = await supabase.storage.from(TV_APP_IMAGE_BUCKET).createSignedUrls(paths, 3600);
+        if (signed.error) throw signed.error;
+        for (const image of signed.data ?? []) if (image.path && image.signedUrl) urls.set(image.path, image.signedUrl);
+      }
+      return (data ?? []).map((a) => ({ ...a, category: a.category as AppCategory, image_url: a.image_path ? urls.get(a.image_path) ?? null : null }));
     },
   });
 
-  // banco vazio na primeira abertura → mostra os apps padrão (somente leitura)
-  const usingFallback = !q.isLoading && !q.isError && (q.data?.length ?? 0) === 0;
-  const apps = useMemo(() => (usingFallback ? FALLBACK_APPS : q.data ?? []), [usingFallback, q.data]);
+  const apps = useMemo(() => q.data ?? [], [q.data]);
   const counts = useMemo(() => countByCategory(apps), [apps]);
   const shown = useMemo(() => filterApps(apps, cat, search), [apps, cat, search]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["tv_apps"] });
@@ -89,8 +93,6 @@ function AppsPage() {
         ))}
       </div>
 
-      {usingFallback && <p className="rounded-md border border-amber-500/50 px-3 py-2 text-xs text-amber-500" role="status">Mostrando os apps padrão: a tabela está vazia ou a migração 0020 ainda não foi aplicada. Eles ficam disponíveis para copiar; para editar, aplique a migração.</p>}
-
       {q.isLoading ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-56" />)}</div>
       ) : q.isError ? (
@@ -111,14 +113,18 @@ function AppsPage() {
 function AppCard({ a, onEdit, onDelete }: { a: TvApp; onEdit: () => void; onDelete: () => void }) {
   const [full, setFull] = useState(false);
   const lines = tutorialLines(a.tutorial_steps);
-  const local = isLocalApp(a);
   return (
     <section className={`glass flex flex-col gap-3 rounded-2xl border p-4 ${a.is_active ? "" : "opacity-60"}`}>
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-display text-base font-semibold">{a.name}</h2>
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/20">
+            {a.image_url ? <img src={a.image_url} alt={`Ícone de ${a.name}`} className="size-full object-contain" loading="lazy" /> : <ImageIcon className="size-6 text-muted-foreground" aria-hidden />}
+          </div>
+          <h2 className="min-w-0 break-words font-display text-base font-semibold">{a.name}</h2>
+        </div>
         <div className="flex shrink-0 gap-1">
-          <Button variant="ghost" size="icon" className="size-11" aria-label={`Editar ${a.name}`} disabled={local} onClick={onEdit}><Pencil aria-hidden /></Button>
-          <Confirm trigger={<Button variant="ghost" size="icon" className="size-11" aria-label={`Excluir ${a.name}`} disabled={local}><Trash2 aria-hidden /></Button>}
+          <Button variant="ghost" size="icon" className="size-11" aria-label={`Editar ${a.name}`} onClick={onEdit}><Pencil aria-hidden /></Button>
+          <Confirm trigger={<Button variant="ghost" size="icon" className="size-11" aria-label={`Excluir ${a.name}`}><Trash2 aria-hidden /></Button>}
             title="Excluir aplicativo?" description={<>O tutorial de <strong>{a.name}</strong> será removido da biblioteca. Esta ação não pode ser desfeita.</>} confirmLabel="Excluir" onConfirm={onDelete} />
         </div>
       </div>
@@ -138,7 +144,7 @@ function AppCard({ a, onEdit, onDelete }: { a: TvApp; onEdit: () => void; onDele
       <ol className={`list-decimal space-y-1 pl-5 text-sm text-muted-foreground ${full ? "" : "line-clamp-4"}`}>
         {lines.map((l, i) => <li key={i}>{l.replace(/\*/g, "")}</li>)}
       </ol>
-      {lines.length > 3 && <button type="button" className="self-start text-xs text-primary underline-offset-2 hover:underline" onClick={() => setFull((v) => !v)}>{full ? "Ver menos" : "Ver completo"}</button>}
+      {lines.length > 3 && <Button type="button" variant="link" className="h-11 self-start px-0 text-xs" onClick={() => setFull((v) => !v)}>{full ? "Ver menos" : "Ver completo"}</Button>}
 
       <Button className="mt-auto h-11" onClick={() => copy(formatAppTutorialMessage(a), "Tutorial copiado!")}><Copy aria-hidden /> Copiar Tutorial p/ WhatsApp</Button>
     </section>
@@ -150,25 +156,47 @@ function AppDialog({ init, save, onClose, onSaved }: {
 }) {
   const [f, setF] = useState<Form>(init);
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(init.image_url ?? null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const upload = useServerFn(uploadTvAppImage);
+  const discard = useServerFn(discardTvAppImage);
+  useEffect(() => {
+    if (!file) { setPreview(f.image_path ? init.image_url ?? null : null); return; }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, f.image_path, init.image_url]);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
+    let uploaded: string | null = null;
+    let saved = false;
     try {
-      const { id, ...rest } = f;
+      const { id, image_url: _url, ...rest } = f;
+      if (file) {
+        const body = new FormData(); body.set("image", file);
+        uploaded = (await upload({ data: body })).path;
+        rest.image_path = uploaded;
+      }
       const r = await save({ data: { ...(id ? { id } : {}), ...rest } });
       if (!r.ok) { toast.error(r.error); return; }
+      saved = true;
       toast.success(id ? "Aplicativo atualizado." : "Aplicativo criado.");
       await onSaved();
     } catch (err) {
-      toast.error(err instanceof Error && err.message.includes("[") ? "Confira os campos do formulário." : "Não foi possível salvar.");
-    } finally { setBusy(false); }
+      toast.error(err instanceof Error && err.message.includes("[") ? "Confira os campos do formulário." : err instanceof Error ? err.message : "Não foi possível salvar.");
+    } finally {
+      if (uploaded && !saved) await discard({ data: { path: uploaded } }).catch(() => undefined);
+      setBusy(false);
+    }
   }
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{f.id ? "Editar aplicativo" : "Novo aplicativo"}</DialogTitle>
@@ -185,6 +213,26 @@ function AppDialog({ init, save, onClose, onSaved }: {
           <div className="space-y-1.5">
             <Label htmlFor="app-name">Nome do aplicativo</Label>
             <Input id="app-name" className="h-11" required maxLength={80} value={f.name} onChange={(e) => set("name", e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="app-image">Imagem do aplicativo (opcional)</Label>
+            <div className="flex items-center gap-3">
+              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/20">
+                {preview ? <img src={preview} alt="Prévia da imagem do aplicativo" className="size-full object-contain" /> : <ImageIcon className="size-7 text-muted-foreground" aria-hidden />}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Input ref={fileInput} id="app-image" type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => {
+                  const selected = e.target.files?.[0];
+                  if (!selected) return;
+                  const error = validateAppImage(selected);
+                  if (error) { toast.error(error); e.target.value = ""; return; }
+                  setFile(selected);
+                }} />
+                <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => fileInput.current?.click()}><Upload aria-hidden /> {preview ? "Trocar imagem" : "Enviar imagem"}</Button>
+                {preview && <Button type="button" variant="ghost" className="size-11" size="icon" disabled={busy} aria-label="Remover imagem" onClick={() => { setFile(null); set("image_path", null); if (fileInput.current) fileInput.current.value = ""; }}><X aria-hidden /></Button>}
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">PNG, JPG ou WebP · até 2 MB</p>
           </div>
           <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
             <Label htmlFor="app-rec">Recomendação principal</Label>

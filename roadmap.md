@@ -1,4 +1,5 @@
 # Correção do rastreamento
+- [x] Ativar Biblioteca de Apps e envio privado de imagens, validar cadastro e leitura.
 - [x] Registrar LP e clique no WhatsApp no funil, sem duplicações.
 - [x] Preservar identificadores completos e confirmar recebimento da Meta.
 - [x] Respeitar escolhas de privacidade e atualizar divulgação.

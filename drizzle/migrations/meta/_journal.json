@@ -148,6 +148,13 @@
       "when": 1795813787251,
       "tag": "0020_tv_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796217003953,
+      "tag": "0021_activate_tv_apps_images",
+      "breakpoints": true
     }
   ]
 }
