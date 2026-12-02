@@ -3,22 +3,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, ImageIcon, Loader2, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { ChevronDown, Copy, ImageIcon, Loader2, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteTvApp, saveTvApp, uploadTvAppImage, discardTvAppImage } from "@/lib/tv-apps.functions";
 import {
-  APP_CATEGORIES, CATEGORY_INFO, countByCategory, filterApps, formatAppTutorialMessage, tutorialLines,
+  APP_CATEGORIES, appCategories, CATEGORY_INFO, countByCategory, filterApps, formatAppTutorialMessage, tutorialLines,
   type AppCategory, type TvApp,
 } from "@/lib/tv-apps";
 import { TV_APP_IMAGE_BUCKET, validateAppImage } from "@/lib/tv-app-images";
 import { PageTitle } from "@/components/admin/coming-soon";
 import { Confirm } from "@/components/admin/confirm";
 import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,9 +33,9 @@ async function copy(text: string, ok: string) {
   try { await navigator.clipboard.writeText(text); toast.success(ok); } catch { toast.error("Não foi possível copiar. Selecione o texto e copie manualmente."); }
 }
 
-type Form = { image_path: string | null; image_url?: string | null; id?: string; category: AppCategory; name: string; is_recommended: boolean; is_paid: boolean; is_active: boolean; downloader_code: string; store_url: string; tutorial_steps: string; whatsapp_template: string; sort_order: number };
-const blank = (category: AppCategory = "samsung"): Form => ({ image_path: null, category, name: "", is_recommended: true, is_paid: false, is_active: true, downloader_code: "", store_url: "", tutorial_steps: "", whatsapp_template: "", sort_order: 10 });
-const toForm = (a: TvApp): Form => ({ image_path: a.image_path, image_url: a.image_url ?? null, id: a.id, category: a.category, name: a.name, is_recommended: a.is_recommended, is_paid: a.is_paid ?? false, is_active: a.is_active, downloader_code: a.downloader_code ?? "", store_url: a.store_url ?? "", tutorial_steps: a.tutorial_steps, whatsapp_template: a.whatsapp_template ?? "", sort_order: a.sort_order });
+type Form = { image_path: string | null; image_url?: string | null; id?: string; categories: AppCategory[]; name: string; is_recommended: boolean; is_paid: boolean; is_active: boolean; downloader_code: string; store_url: string; tutorial_steps: string; whatsapp_template: string; sort_order: number };
+const blank = (category: AppCategory = "samsung"): Form => ({ image_path: null, categories: [category], name: "", is_recommended: true, is_paid: false, is_active: true, downloader_code: "", store_url: "", tutorial_steps: "", whatsapp_template: "", sort_order: 10 });
+const toForm = (a: TvApp): Form => ({ image_path: a.image_path, image_url: a.image_url ?? null, id: a.id, categories: appCategories(a), name: a.name, is_recommended: a.is_recommended, is_paid: a.is_paid ?? false, is_active: a.is_active, downloader_code: a.downloader_code ?? "", store_url: a.store_url ?? "", tutorial_steps: a.tutorial_steps, whatsapp_template: a.whatsapp_template ?? "", sort_order: a.sort_order });
 
 function AppsPage() {
   const qc = useQueryClient();
@@ -57,7 +57,7 @@ function AppsPage() {
         if (signed.error) throw signed.error;
         for (const image of signed.data ?? []) if (image.path && image.signedUrl) urls.set(image.path, image.signedUrl);
       }
-      return (data ?? []).map((a) => ({ ...a, category: a.category as AppCategory, image_url: a.image_path ? urls.get(a.image_path) ?? null : null }));
+      return (data ?? []).map((a) => ({ ...a, category: a.category as AppCategory, categories: appCategories({ categories: (a as { categories?: string[] }).categories as AppCategory[] | undefined, category: a.category as AppCategory }), image_url: a.image_path ? urls.get(a.image_path) ?? null : null }));
     },
   });
 
@@ -101,7 +101,7 @@ function AppsPage() {
         <Card><Empty msg="Nenhum aplicativo encontrado." hint="Ajuste a busca ou o filtro, ou cadastre um novo aplicativo." /></Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {shown.map((a) => <AppCard key={a.id} a={a} onEdit={() => setEdit(toForm(a))} onDelete={() => remove(a)} />)}
+          {shown.map((a) => <AppCard key={a.id} a={a} activeCat={cat} onEdit={() => setEdit(toForm(a))} onDelete={() => remove(a)} />)}
         </div>
       )}
 
@@ -110,9 +110,12 @@ function AppsPage() {
   );
 }
 
-function AppCard({ a, onEdit, onDelete }: { a: TvApp; onEdit: () => void; onDelete: () => void }) {
+function AppCard({ a, activeCat, onEdit, onDelete }: { a: TvApp; activeCat: AppCategory | "all"; onEdit: () => void; onDelete: () => void }) {
   const [full, setFull] = useState(false);
   const lines = tutorialLines(a.tutorial_steps);
+  const cats = appCategories(a);
+  const target = activeCat !== "all" && cats.includes(activeCat) ? activeCat : cats[0];
+  const copyFor = (c: AppCategory | undefined) => copy(formatAppTutorialMessage(a, null, c), c ? `Tutorial copiado (${CATEGORY_INFO[c].title})!` : "Tutorial copiado!");
   return (
     <section className={`glass flex flex-col gap-3 rounded-2xl border p-4 ${a.is_active ? "" : "opacity-60"}`}>
       <div className="flex items-start justify-between gap-2">
@@ -129,7 +132,7 @@ function AppCard({ a, onEdit, onDelete }: { a: TvApp; onEdit: () => void; onDele
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Badge variant="secondary">{CATEGORY_INFO[a.category]?.label ?? a.category}</Badge>
+        {cats.map((c) => <Badge key={c} variant="secondary">{CATEGORY_INFO[c].emoji} {CATEGORY_INFO[c].label}</Badge>)}
         {a.is_paid ? <Badge className="border-transparent bg-red-600 text-white hover:bg-red-600">Pago</Badge> : <Badge className="border-transparent bg-emerald-600 text-white hover:bg-emerald-600">Grátis</Badge>}
         {a.is_recommended ? <Badge>⭐ Recomendado</Badge> : <Badge variant="outline">Alternativo</Badge>}
         {!a.is_active && <Badge variant="outline">Inativo</Badge>}
@@ -147,7 +150,17 @@ function AppCard({ a, onEdit, onDelete }: { a: TvApp; onEdit: () => void; onDele
       </ol>
       {lines.length > 3 && <Button type="button" variant="link" className="h-11 self-start px-0 text-xs" onClick={() => setFull((v) => !v)}>{full ? "Ver menos" : "Ver completo"}</Button>}
 
-      <Button className="mt-auto h-11" onClick={() => copy(formatAppTutorialMessage(a), "Tutorial copiado!")}><Copy aria-hidden /> Copiar Tutorial p/ WhatsApp</Button>
+      <div className="mt-auto flex gap-2">
+        <Button className="h-11 flex-1" onClick={() => copyFor(target)}><Copy aria-hidden /> Copiar Tutorial p/ WhatsApp{activeCat === "all" && cats.length > 1 && target ? ` (${CATEGORY_INFO[target].title})` : ""}</Button>
+        {activeCat === "all" && cats.length > 1 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="size-11 shrink-0" aria-label="Escolher o modelo de TV para copiar"><ChevronDown aria-hidden /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {cats.map((c) => <DropdownMenuItem key={c} className="min-h-11" onSelect={() => copyFor(c)}>{CATEGORY_INFO[c].emoji} Copiar para {CATEGORY_INFO[c].label}</DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
     </section>
   );
 }
@@ -157,6 +170,7 @@ function AppDialog({ init, save, onClose, onSaved }: {
 }) {
   const [f, setF] = useState<Form>(init);
   const [busy, setBusy] = useState(false);
+  const [catError, setCatError] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(init.image_url ?? null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -169,10 +183,15 @@ function AppDialog({ init, save, onClose, onSaved }: {
     return () => URL.revokeObjectURL(url);
   }, [file, f.image_path, init.image_url]);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+  const toggleCat = (c: AppCategory) => {
+    setCatError(false);
+    setF((p) => ({ ...p, categories: p.categories.includes(c) ? p.categories.filter((x) => x !== c) : APP_CATEGORIES.filter((x) => x === c || p.categories.includes(x)) }));
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if (!f.categories.length) { setCatError(true); return; }
     setBusy(true);
     let uploaded: string | null = null;
     let saved = false;
@@ -204,13 +223,20 @@ function AppDialog({ init, save, onClose, onSaved }: {
           <DialogDescription>Um passo por linha: a numeração é feita automaticamente na mensagem.</DialogDescription>
         </DialogHeader>
         <form id="app-form" onSubmit={submit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="app-cat">Categoria</Label>
-            <Select value={f.category} onValueChange={(v) => set("category", v as AppCategory)}>
-              <SelectTrigger id="app-cat" className="h-11"><SelectValue /></SelectTrigger>
-              <SelectContent>{APP_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{CATEGORY_INFO[c].label}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium">Modelos de TV / dispositivos</legend>
+            <div className="flex flex-wrap gap-2">
+              {APP_CATEGORIES.map((c) => {
+                const on = f.categories.includes(c);
+                return (
+                  <Button key={c} type="button" aria-pressed={on} variant={on ? "default" : "outline"} className="h-11" onClick={() => toggleCat(c)}>
+                    <span aria-hidden>{CATEGORY_INFO[c].emoji}</span> {CATEGORY_INFO[c].label}
+                  </Button>
+                );
+              })}
+            </div>
+            {catError && <p className="text-xs text-destructive" role="alert">Selecione ao menos um modelo de TV/dispositivo.</p>}
+          </fieldset>
           <div className="space-y-1.5">
             <Label htmlFor="app-name">Nome do aplicativo</Label>
             <Input id="app-name" className="h-11" required maxLength={80} value={f.name} onChange={(e) => set("name", e.target.value)} />

@@ -162,6 +162,13 @@
       "when": 1796218015255,
       "tag": "0022_tv_apps_is_paid",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796218016255,
+      "tag": "0023_tv_apps_multi_category",
+      "breakpoints": true
     }
   ]
 }

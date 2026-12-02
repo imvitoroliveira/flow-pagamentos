@@ -18,7 +18,10 @@ export const CATEGORY_INFO: Record<AppCategory, { label: string; title: string; 
 
 export type TvApp = {
   id: string;
-  category: AppCategory;
+  /** Todos os aparelhos em que o app serve (ao menos um). */
+  categories: AppCategory[];
+  /** Alias da primeira categoria (compatibilidade). */
+  category?: AppCategory;
   name: string;
   is_recommended: boolean;
   is_paid: boolean;
@@ -34,7 +37,7 @@ export type TvApp = {
 
 export const isAppCategory = (v: unknown): v is AppCategory => typeof v === "string" && (APP_CATEGORIES as string[]).includes(v);
 
-type Seed = Omit<TvApp, "id" | "whatsapp_template" | "is_active" | "store_url" | "downloader_code" | "image_path" | "is_paid"> & { downloader_code?: string; store_url?: string };
+type Seed = Omit<TvApp, "categories" | "category" | "id" | "whatsapp_template" | "is_active" | "store_url" | "downloader_code" | "image_path" | "is_paid"> & { category: AppCategory; downloader_code?: string; store_url?: string };
 
 /** Apps padrão: mesmos dados do seed da migração 0020 (usados também quando o banco ainda está vazio). */
 export const DEFAULT_APPS: Seed[] = [
@@ -52,8 +55,17 @@ export const DEFAULT_APPS: Seed[] = [
 ];
 
 export const FALLBACK_APPS: TvApp[] = DEFAULT_APPS.map((a, i) => ({
-  ...a, id: `local-${i}`, downloader_code: a.downloader_code ?? null, store_url: a.store_url ?? null, whatsapp_template: null, is_active: true, image_path: null, is_paid: false,
+  ...a, categories: [a.category], id: `local-${i}`, downloader_code: a.downloader_code ?? null, store_url: a.store_url ?? null, whatsapp_template: null, is_active: true, image_path: null, is_paid: false,
 }));
+
+type WithCats = { categories?: AppCategory[] | null | undefined; category?: AppCategory | null | undefined };
+
+/** Categorias do app: usa `categories` e cai no `category` antigo (linhas anteriores à migração 0023). */
+export function appCategories(a: WithCats): AppCategory[] {
+  const list = (a.categories ?? []).filter(isAppCategory);
+  if (list.length) return [...new Set(list)];
+  return a.category && isAppCategory(a.category) ? [a.category] : [];
+}
 
 export const isLocalApp = (a: Pick<TvApp, "id">) => a.id.startsWith("local-");
 
@@ -64,18 +76,21 @@ export function sortApps<T extends Pick<TvApp, "is_recommended" | "sort_order" |
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Filtro por categoria e busca (nome, categoria e tutorial; sem acento, sem maiúsculas). */
+/** Filtro por categoria (o app aparece em todas as suas categorias) e busca em nome, rótulos das categorias, tutorial e código. */
 export function filterApps(apps: TvApp[], category: AppCategory | "all", search: string): TvApp[] {
   const q = norm(search.trim());
-  return sortApps(apps.filter((a) =>
-    (category === "all" || a.category === category) &&
-    (!q || norm(`${a.name} ${CATEGORY_INFO[a.category]?.label ?? a.category} ${a.tutorial_steps} ${a.downloader_code ?? ""}`).includes(q))));
+  return sortApps(apps.filter((a) => {
+    const cats = appCategories(a);
+    if (category !== "all" && !cats.includes(category)) return false;
+    return !q || norm(`${a.name} ${cats.map((c) => CATEGORY_INFO[c].label).join(" ")} ${a.tutorial_steps} ${a.downloader_code ?? ""}`).includes(q);
+  }));
 }
 
-export function countByCategory(apps: Pick<TvApp, "category">[]): Record<AppCategory | "all", number> {
+/** Cada app conta em todas as categorias em que está habilitado (e uma vez no total). */
+export function countByCategory(apps: WithCats[]): Record<AppCategory | "all", number> {
   const out = { all: apps.length } as Record<AppCategory | "all", number>;
   for (const c of APP_CATEGORIES) out[c] = 0;
-  for (const a of apps) if (a.category in out) out[a.category] += 1;
+  for (const a of apps) for (const c of appCategories(a)) out[c] += 1;
   return out;
 }
 
@@ -86,10 +101,13 @@ export function tutorialLines(steps: string): string[] {
 
 export type TestCreds = { usuario: string; senha: string; servidor: string };
 
-type MsgApp = Pick<TvApp, "name" | "category" | "is_recommended" | "tutorial_steps" | "downloader_code"> & Partial<Pick<TvApp, "store_url" | "whatsapp_template">>;
+type MsgApp = WithCats & Pick<TvApp, "name" | "is_recommended" | "tutorial_steps" | "downloader_code"> & Partial<Pick<TvApp, "store_url" | "whatsapp_template">>;
 
-export function formatAppTutorialMessage(app: MsgApp, creds?: TestCreds | null): string {
-  const info = CATEGORY_INFO[app.category] ?? { title: String(app.category), emoji: "📺" };
+/** targetCategory: aparelho que está sendo orientado (cabeçalho). Sem ele, usa a primeira categoria do app. */
+export function formatAppTutorialMessage(app: MsgApp, creds?: TestCreds | null, targetCategory?: AppCategory): string {
+  const cats = appCategories(app);
+  const cat = targetCategory && isAppCategory(targetCategory) ? targetCategory : cats[0];
+  const info = cat ? CATEGORY_INFO[cat] : { title: "Aplicativo", emoji: "📺" };
   const passos = tutorialLines(app.tutorial_steps).map((l, i) => `${i + 1}. ${l}`).join("\n");
   const code = app.downloader_code?.trim() || "";
   const link = app.store_url?.trim() || "";

@@ -16,7 +16,7 @@ const empty = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
 export const tvAppSchema = z.object({
   id: z.string().uuid().optional(),
-  category: z.enum(APP_CATEGORIES as [string, ...string[]]),
+  categories: z.array(z.enum(APP_CATEGORIES as [string, ...string[]])).min(1, "Selecione ao menos um modelo de TV/dispositivo").transform((c) => [...new Set(c)]),
   name: z.string().trim().min(1, "Informe o nome do app").max(80),
   is_recommended: z.boolean(),
   is_paid: z.boolean().default(false),
@@ -37,7 +37,7 @@ export const saveTvApp = createServerFn({ method: "POST" })
     const sb = ctx.supabase;
     const { id, ...rest } = data;
     const row = {
-      ...rest, downloader_code: empty(rest.downloader_code), store_url: empty(rest.store_url), whatsapp_template: empty(rest.whatsapp_template),
+      ...rest, category: rest.categories[0] as string, downloader_code: empty(rest.downloader_code), store_url: empty(rest.store_url), whatsapp_template: empty(rest.whatsapp_template),
       updated_at: new Date().toISOString(),
     };
     if (id) {
@@ -47,13 +47,13 @@ export const saveTvApp = createServerFn({ method: "POST" })
       if (previous?.image_path && data.image_path !== undefined && previous.image_path !== data.image_path) {
         await sb.storage.from(TV_APP_IMAGE_BUCKET).remove([previous.image_path]);
       }
-      await logAdminAction(ctx, { action: "tv_app.update", entity: "tv_app", entity_id: id, details: { name: data.name, category: data.category } });
+      await logAdminAction(ctx, { action: "tv_app.update", entity: "tv_app", entity_id: id, details: { name: data.name, categories: data.categories } });
       return { ok: true as const, id };
     }
     const { data: c, error } = await sb.from("tv_apps").insert(row).select("id").single();
     if (error || !c) return fail("Não foi possível criar o aplicativo.");
     const newId = c.id;
-    await logAdminAction(ctx, { action: "tv_app.create", entity: "tv_app", entity_id: newId, details: { name: data.name, category: data.category } });
+    await logAdminAction(ctx, { action: "tv_app.create", entity: "tv_app", entity_id: newId, details: { name: data.name, categories: data.categories } });
     return { ok: true as const, id: newId };
   });
 
