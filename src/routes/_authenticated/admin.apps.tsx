@@ -33,9 +33,9 @@ async function copy(text: string, ok: string) {
   try { await navigator.clipboard.writeText(text); toast.success(ok); } catch { toast.error("Não foi possível copiar. Selecione o texto e copie manualmente."); }
 }
 
-type Form = { image_path: string | null; image_url?: string | null; id?: string; category: AppCategory; name: string; is_recommended: boolean; is_active: boolean; downloader_code: string; store_url: string; tutorial_steps: string; whatsapp_template: string; sort_order: number };
-const blank = (category: AppCategory = "samsung"): Form => ({ image_path: null, category, name: "", is_recommended: true, is_active: true, downloader_code: "", store_url: "", tutorial_steps: "", whatsapp_template: "", sort_order: 10 });
-const toForm = (a: TvApp): Form => ({ image_path: a.image_path, image_url: a.image_url ?? null, id: a.id, category: a.category, name: a.name, is_recommended: a.is_recommended, is_active: a.is_active, downloader_code: a.downloader_code ?? "", store_url: a.store_url ?? "", tutorial_steps: a.tutorial_steps, whatsapp_template: a.whatsapp_template ?? "", sort_order: a.sort_order });
+type Form = { image_path: string | null; image_url?: string | null; id?: string; category: AppCategory; name: string; is_recommended: boolean; is_paid: boolean; is_active: boolean; downloader_code: string; store_url: string; tutorial_steps: string; whatsapp_template: string; sort_order: number };
+const blank = (category: AppCategory = "samsung"): Form => ({ image_path: null, category, name: "", is_recommended: true, is_paid: false, is_active: true, downloader_code: "", store_url: "", tutorial_steps: "", whatsapp_template: "", sort_order: 10 });
+const toForm = (a: TvApp): Form => ({ image_path: a.image_path, image_url: a.image_url ?? null, id: a.id, category: a.category, name: a.name, is_recommended: a.is_recommended, is_paid: a.is_paid ?? false, is_active: a.is_active, downloader_code: a.downloader_code ?? "", store_url: a.store_url ?? "", tutorial_steps: a.tutorial_steps, whatsapp_template: a.whatsapp_template ?? "", sort_order: a.sort_order });
 
 function AppsPage() {
   const qc = useQueryClient();
@@ -130,6 +130,7 @@ function AppCard({ a, onEdit, onDelete }: { a: TvApp; onEdit: () => void; onDele
       </div>
       <div className="flex flex-wrap gap-1.5">
         <Badge variant="secondary">{CATEGORY_INFO[a.category]?.label ?? a.category}</Badge>
+        {a.is_paid ? <Badge className="border-transparent bg-red-600 text-white hover:bg-red-600">Pago</Badge> : <Badge className="border-transparent bg-emerald-600 text-white hover:bg-emerald-600">Grátis</Badge>}
         {a.is_recommended ? <Badge>⭐ Recomendado</Badge> : <Badge variant="outline">Alternativo</Badge>}
         {!a.is_active && <Badge variant="outline">Inativo</Badge>}
       </div>
@@ -237,6 +238,10 @@ function AppDialog({ init, save, onClose, onSaved }: {
           <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
             <Label htmlFor="app-rec">Recomendação principal</Label>
             <Switch id="app-rec" checked={f.is_recommended} onCheckedChange={(v) => set("is_recommended", v)} />
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+            <Label htmlFor="app-paid">App pago (desligado = grátis)</Label>
+            <Switch id="app-paid" checked={f.is_paid} onCheckedChange={(v) => set("is_paid", v)} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">

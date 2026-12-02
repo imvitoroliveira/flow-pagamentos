@@ -842,6 +842,7 @@ export type Database = {
           id: string
           image_path: string | null
           is_active: boolean
+          is_paid: boolean
           is_recommended: boolean
           name: string
           sort_order: number
@@ -858,6 +859,7 @@ export type Database = {
           id?: string
           image_path?: string | null
           is_active?: boolean
+          is_paid?: boolean
           is_recommended?: boolean
           name: string
           sort_order?: number
@@ -873,6 +875,7 @@ export type Database = {
           id?: string
           image_path?: string | null
           is_active?: boolean
+          is_paid?: boolean
           is_recommended?: boolean
           name?: string
           sort_order?: number

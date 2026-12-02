@@ -19,6 +19,7 @@ export const tvAppSchema = z.object({
   category: z.enum(APP_CATEGORIES as [string, ...string[]]),
   name: z.string().trim().min(1, "Informe o nome do app").max(80),
   is_recommended: z.boolean(),
+  is_paid: z.boolean().default(false),
   is_active: z.boolean().default(true),
   image_path: z.string().refine(isAppImagePath, "Imagem inválida").nullable().optional(),
   downloader_code: z.string().trim().max(32).optional(),

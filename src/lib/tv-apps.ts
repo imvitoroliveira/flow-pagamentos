@@ -21,6 +21,7 @@ export type TvApp = {
   category: AppCategory;
   name: string;
   is_recommended: boolean;
+  is_paid: boolean;
   downloader_code: string | null;
   store_url: string | null;
   tutorial_steps: string;
@@ -33,7 +34,7 @@ export type TvApp = {
 
 export const isAppCategory = (v: unknown): v is AppCategory => typeof v === "string" && (APP_CATEGORIES as string[]).includes(v);
 
-type Seed = Omit<TvApp, "id" | "whatsapp_template" | "is_active" | "store_url" | "downloader_code" | "image_path"> & { downloader_code?: string; store_url?: string };
+type Seed = Omit<TvApp, "id" | "whatsapp_template" | "is_active" | "store_url" | "downloader_code" | "image_path" | "is_paid"> & { downloader_code?: string; store_url?: string };
 
 /** Apps padrão: mesmos dados do seed da migração 0020 (usados também quando o banco ainda está vazio). */
 export const DEFAULT_APPS: Seed[] = [
@@ -51,7 +52,7 @@ export const DEFAULT_APPS: Seed[] = [
 ];
 
 export const FALLBACK_APPS: TvApp[] = DEFAULT_APPS.map((a, i) => ({
-  ...a, id: `local-${i}`, downloader_code: a.downloader_code ?? null, store_url: a.store_url ?? null, whatsapp_template: null, is_active: true, image_path: null,
+  ...a, id: `local-${i}`, downloader_code: a.downloader_code ?? null, store_url: a.store_url ?? null, whatsapp_template: null, is_active: true, image_path: null, is_paid: false,
 }));
 
 export const isLocalApp = (a: Pick<TvApp, "id">) => a.id.startsWith("local-");

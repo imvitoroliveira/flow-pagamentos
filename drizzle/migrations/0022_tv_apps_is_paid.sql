@@ -1,0 +1,1 @@
+ALTER TABLE public.tv_apps ADD COLUMN IF NOT EXISTS is_paid boolean NOT NULL DEFAULT false;

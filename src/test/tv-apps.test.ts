@@ -4,7 +4,7 @@ import {
 } from "@/lib/tv-apps";
 
 const app = (o: Partial<TvApp> = {}): TvApp => ({
-  id: "1", category: "samsung", name: "IBO Player Pro", is_recommended: true, downloader_code: null, store_url: null, whatsapp_template: null, sort_order: 10, is_active: true, image_path: null,
+  id: "1", category: "samsung", name: "IBO Player Pro", is_recommended: true, is_paid: false, downloader_code: null, store_url: null, whatsapp_template: null, sort_order: 10, is_active: true, image_path: null,
   tutorial_steps: "Abra a loja de aplicativos da sua Samsung\nPesquise por *IBO Player* e instale\nAbra o app e me envie o Device ID e Device Key que aparecem na tela!", ...o,
 });
 

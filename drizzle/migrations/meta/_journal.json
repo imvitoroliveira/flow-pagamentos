@@ -155,6 +155,13 @@
       "when": 1796217003953,
       "tag": "0021_activate_tv_apps_images",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796218015255,
+      "tag": "0022_tv_apps_is_paid",
+      "breakpoints": true
     }
   ]
 }
