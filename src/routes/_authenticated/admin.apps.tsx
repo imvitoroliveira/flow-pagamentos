@@ -77,15 +77,15 @@ function AppsPage() {
     <div className="space-y-4">
       <PageTitle title="Biblioteca de Aplicativos" subtitle="Copie o tutorial de instalação pronto para o WhatsApp conforme a marca da TV do cliente." />
 
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-md lg:max-w-lg">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input aria-label="Buscar aplicativo ou tutorial" placeholder="Buscar por app ou conteúdo do tutorial" className="h-11 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <Button className="h-11" onClick={() => setEdit(blank(cat === "all" ? "samsung" : cat))}><Plus aria-hidden /> Novo Aplicativo</Button>
+        <Button className="h-11 sm:shrink-0" onClick={() => setEdit(blank(cat === "all" ? "samsung" : cat))}><Plus aria-hidden /> Novo Aplicativo</Button>
       </div>
 
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Filtrar por marca">
+      <div className="-mx-4 flex scroll-smooth gap-2 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Filtrar por marca">
         {(["all", ...APP_CATEGORIES] as const).map((c) => (
           <Button key={c} role="tab" aria-selected={cat === c} variant={cat === c ? "default" : "outline"} className="h-11 shrink-0" onClick={() => setCat(c)}>
             {c === "all" ? "Todos" : CATEGORY_INFO[c].label} <span className="ml-1.5 rounded-full bg-background/20 px-1.5 text-xs">{counts[c]}</span>
@@ -94,13 +94,13 @@ function AppsPage() {
       </div>
 
       {q.isLoading ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-56" />)}</div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-64" />)}</div>
       ) : q.isError ? (
         <Card><ErrorState onRetry={() => q.refetch()} /></Card>
       ) : !shown.length ? (
         <Card><Empty msg="Nenhum aplicativo encontrado." hint="Ajuste a busca ou o filtro, ou cadastre um novo aplicativo." /></Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {shown.map((a) => <AppCard key={a.id} a={a} activeCat={cat} onEdit={() => setEdit(toForm(a))} onDelete={() => remove(a)} />)}
         </div>
       )}
@@ -114,28 +114,38 @@ function AppCard({ a, activeCat, onEdit, onDelete }: { a: TvApp; activeCat: AppC
   const [full, setFull] = useState(false);
   const lines = tutorialLines(a.tutorial_steps);
   const cats = appCategories(a);
+  const shownCats = cats.slice(0, 3);
+  const hiddenCats = cats.slice(3);
+  const multi = activeCat === "all" && cats.length > 1;
   const target = activeCat !== "all" && cats.includes(activeCat) ? activeCat : cats[0];
   const copyFor = (c: AppCategory | undefined) => copy(formatAppTutorialMessage(a, null, c), c ? `Tutorial copiado (${CATEGORY_INFO[c].title})!` : "Tutorial copiado!");
   return (
-    <section className={`glass flex flex-col gap-3 rounded-2xl border p-4 ${a.is_active ? "" : "opacity-60"}`}>
+    <section className={`glass flex h-full flex-col gap-3 rounded-2xl border p-4 ${a.is_active ? "" : "opacity-60"}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/20">
+          <div className="flex size-12 shrink-0 sm:size-14 items-center justify-center overflow-hidden rounded-md border bg-muted/20">
             {a.image_url ? <img src={a.image_url} alt={`Ícone de ${a.name}`} className="size-full object-contain" loading="lazy" /> : <ImageIcon className="size-6 text-muted-foreground" aria-hidden />}
           </div>
-          <h2 className="min-w-0 break-words font-display text-base font-semibold">{a.name}</h2>
+          <h2 className="min-w-0 break-words font-display text-sm font-semibold leading-snug sm:text-base">{a.name}</h2>
         </div>
-        <div className="flex shrink-0 gap-1">
+        <div className="-mr-1 -mt-1 flex shrink-0 gap-0.5">
           <Button variant="ghost" size="icon" className="size-11" aria-label={`Editar ${a.name}`} onClick={onEdit}><Pencil aria-hidden /></Button>
           <Confirm trigger={<Button variant="ghost" size="icon" className="size-11" aria-label={`Excluir ${a.name}`}><Trash2 aria-hidden /></Button>}
             title="Excluir aplicativo?" description={<>O tutorial de <strong>{a.name}</strong> será removido da biblioteca. Esta ação não pode ser desfeita.</>} confirmLabel="Excluir" onConfirm={onDelete} />
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {cats.map((c) => <Badge key={c} variant="secondary">{CATEGORY_INFO[c].emoji} {CATEGORY_INFO[c].label}</Badge>)}
-        {a.is_paid ? <Badge className="border-transparent bg-red-600 text-white hover:bg-red-600">Pago</Badge> : <Badge className="border-transparent bg-emerald-600 text-white hover:bg-emerald-600">Grátis</Badge>}
-        {a.is_recommended ? <Badge>⭐ Recomendado</Badge> : <Badge variant="outline">Alternativo</Badge>}
-        {!a.is_active && <Badge variant="outline">Inativo</Badge>}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Status">
+          {a.is_paid ? <Badge className="border-transparent bg-red-600 text-white hover:bg-red-600">Pago</Badge> : <Badge className="border-transparent bg-emerald-600 text-white hover:bg-emerald-600">Grátis</Badge>}
+          {a.is_recommended ? <Badge>⭐ Recomendado</Badge> : <Badge variant="outline">Alternativo</Badge>}
+          {!a.is_active && <Badge variant="outline">Inativo</Badge>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 border-t pt-1.5" aria-label="Dispositivos suportados">
+          {shownCats.map((c) => <Badge key={c} variant="secondary" className="max-w-full truncate">{CATEGORY_INFO[c].emoji} {CATEGORY_INFO[c].label}</Badge>)}
+          {hiddenCats.length > 0 && (
+            <Badge variant="outline" title={hiddenCats.map((c) => CATEGORY_INFO[c].label).join(", ")} aria-label={`Mais ${hiddenCats.length}: ${hiddenCats.map((c) => CATEGORY_INFO[c].label).join(", ")}`}>+{hiddenCats.length}</Badge>
+          )}
+        </div>
       </div>
 
       {a.downloader_code && (
@@ -145,14 +155,20 @@ function AppCard({ a, activeCat, onEdit, onDelete }: { a: TvApp; activeCat: AppC
         </div>
       )}
 
-      <ol className={`list-decimal space-y-1 pl-5 text-sm text-muted-foreground ${full ? "" : "line-clamp-4"}`}>
-        {lines.map((l, i) => <li key={i}>{l.replace(/\*/g, "")}</li>)}
-      </ol>
-      {lines.length > 3 && <Button type="button" variant="link" className="h-11 self-start px-0 text-xs" onClick={() => setFull((v) => !v)}>{full ? "Ver menos" : "Ver completo"}</Button>}
+      <div className="flex min-h-28 flex-col">
+        <ol className={`list-decimal space-y-1 pl-5 text-sm text-muted-foreground ${full ? "" : "line-clamp-4"}`}>
+          {lines.map((l, i) => <li key={i}>{l.replace(/\*/g, "")}</li>)}
+        </ol>
+        {lines.length > 3 && <Button type="button" variant="link" className="h-11 self-start px-0 text-xs" onClick={() => setFull((v) => !v)}>{full ? "Ver menos" : "Ver completo"}</Button>}
+      </div>
 
-      <div className="mt-auto flex gap-2">
-        <Button className="h-11 flex-1" onClick={() => copyFor(target)}><Copy aria-hidden /> Copiar Tutorial p/ WhatsApp{activeCat === "all" && cats.length > 1 && target ? ` (${CATEGORY_INFO[target].title})` : ""}</Button>
-        {activeCat === "all" && cats.length > 1 && (
+      <div className="mt-auto flex gap-2 pt-1">
+        <Button className="h-11 min-w-0 flex-1 whitespace-nowrap" onClick={() => copyFor(target)}>
+          <Copy className="shrink-0" aria-hidden />
+          <span className="truncate sm:hidden">Copiar Tutorial</span>
+          <span className="hidden truncate sm:inline">Copiar Tutorial p/ WhatsApp{multi && target ? ` (${CATEGORY_INFO[target].title})` : ""}</span>
+        </Button>
+        {multi && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="size-11 shrink-0" aria-label="Escolher o modelo de TV para copiar"><ChevronDown aria-hidden /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -217,86 +233,97 @@ function AppDialog({ init, save, onClose, onSaved }: {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl lg:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{f.id ? "Editar aplicativo" : "Novo aplicativo"}</DialogTitle>
           <DialogDescription>Um passo por linha: a numeração é feita automaticamente na mensagem.</DialogDescription>
         </DialogHeader>
-        <form id="app-form" onSubmit={submit} className="space-y-3">
-          <fieldset className="space-y-1.5">
-            <legend className="text-sm font-medium">Modelos de TV / dispositivos</legend>
-            <div className="flex flex-wrap gap-2">
-              {APP_CATEGORIES.map((c) => {
-                const on = f.categories.includes(c);
-                return (
-                  <Button key={c} type="button" aria-pressed={on} variant={on ? "default" : "outline"} className="h-11" onClick={() => toggleCat(c)}>
-                    <span aria-hidden>{CATEGORY_INFO[c].emoji}</span> {CATEGORY_INFO[c].label}
-                  </Button>
-                );
-              })}
-            </div>
-            {catError && <p className="text-xs text-destructive" role="alert">Selecione ao menos um modelo de TV/dispositivo.</p>}
-          </fieldset>
-          <div className="space-y-1.5">
-            <Label htmlFor="app-name">Nome do aplicativo</Label>
-            <Input id="app-name" className="h-11" required maxLength={80} value={f.name} onChange={(e) => set("name", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="app-image">Imagem do aplicativo (opcional)</Label>
-            <div className="flex items-center gap-3">
-              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/20">
-                {preview ? <img src={preview} alt="Prévia da imagem do aplicativo" className="size-full object-contain" /> : <ImageIcon className="size-7 text-muted-foreground" aria-hidden />}
+        <form id="app-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-3">
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium">Modelos de TV / dispositivos</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {APP_CATEGORIES.map((c) => {
+                  const on = f.categories.includes(c);
+                  return (
+                    <Button key={c} type="button" aria-pressed={on} variant={on ? "default" : "outline"} className="h-11 px-3 text-xs sm:h-9" onClick={() => toggleCat(c)}>
+                      <span aria-hidden>{CATEGORY_INFO[c].emoji}</span> {CATEGORY_INFO[c].label}
+                    </Button>
+                  );
+                })}
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Input ref={fileInput} id="app-image" type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => {
-                  const selected = e.target.files?.[0];
-                  if (!selected) return;
-                  const error = validateAppImage(selected);
-                  if (error) { toast.error(error); e.target.value = ""; return; }
-                  setFile(selected);
-                }} />
-                <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => fileInput.current?.click()}><Upload aria-hidden /> {preview ? "Trocar imagem" : "Enviar imagem"}</Button>
-                {preview && <Button type="button" variant="ghost" className="size-11" size="icon" disabled={busy} aria-label="Remover imagem" onClick={() => { setFile(null); set("image_path", null); if (fileInput.current) fileInput.current.value = ""; }}><X aria-hidden /></Button>}
+              {catError && <p className="text-xs text-destructive" role="alert">Selecione ao menos um modelo de TV/dispositivo.</p>}
+            </fieldset>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="app-name">Nome do aplicativo</Label>
+              <Input id="app-name" className="h-11" required maxLength={80} value={f.name} onChange={(e) => set("name", e.target.value)} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="app-image">Imagem do aplicativo (opcional)</Label>
+              <div className="flex items-center gap-3">
+                <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/20">
+                  {preview ? <img src={preview} alt="Prévia da imagem do aplicativo" className="size-full object-contain" /> : <ImageIcon className="size-7 text-muted-foreground" aria-hidden />}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Input ref={fileInput} id="app-image" type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => {
+                    const selected = e.target.files?.[0];
+                    if (!selected) return;
+                    const error = validateAppImage(selected);
+                    if (error) { toast.error(error); e.target.value = ""; return; }
+                    setFile(selected);
+                  }} />
+                  <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => fileInput.current?.click()}><Upload aria-hidden /> {preview ? "Trocar imagem" : "Enviar imagem"}</Button>
+                  {preview && <Button type="button" variant="ghost" className="size-11" size="icon" disabled={busy} aria-label="Remover imagem" onClick={() => { setFile(null); set("image_path", null); if (fileInput.current) fileInput.current.value = ""; }}><X aria-hidden /></Button>}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">PNG, JPG ou WebP · até 2 MB</p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Status do aplicativo">
+              <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                <Label htmlFor="app-rec" className="text-xs">Recomendado</Label>
+                <Switch id="app-rec" checked={f.is_recommended} onCheckedChange={(v) => set("is_recommended", v)} />
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2" title="Desligado = grátis">
+                <Label htmlFor="app-paid" className="text-xs">Pago</Label>
+                <Switch id="app-paid" checked={f.is_paid} onCheckedChange={(v) => set("is_paid", v)} aria-label="App pago (desligado = grátis)" />
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                <Label htmlFor="app-active" className="text-xs">Ativo</Label>
+                <Switch id="app-active" checked={f.is_active} onCheckedChange={(v) => set("is_active", v)} />
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">PNG, JPG ou WebP · até 2 MB</p>
-          </div>
-          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-            <Label htmlFor="app-rec">Recomendação principal</Label>
-            <Switch id="app-rec" checked={f.is_recommended} onCheckedChange={(v) => set("is_recommended", v)} />
-          </div>
-          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-            <Label htmlFor="app-paid">App pago (desligado = grátis)</Label>
-            <Switch id="app-paid" checked={f.is_paid} onCheckedChange={(v) => set("is_paid", v)} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="app-code">Código do Downloader (opcional)</Label>
-              <Input id="app-code" className="h-11 font-mono" maxLength={32} value={f.downloader_code} onChange={(e) => set("downloader_code", e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="app-order">Ordem</Label>
-              <Input id="app-order" className="h-11" type="number" min={0} max={9999} value={f.sort_order} onChange={(e) => set("sort_order", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+
+            <div className="grid grid-cols-[1fr_6rem] gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="app-code">Código do Downloader (opcional)</Label>
+                <Input id="app-code" className="h-11 font-mono" maxLength={32} value={f.downloader_code} onChange={(e) => set("downloader_code", e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="app-order">Ordem</Label>
+                <Input id="app-order" className="h-11" type="number" min={0} max={9999} value={f.sort_order} onChange={(e) => set("sort_order", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+              </div>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="app-url">Link da loja / download (opcional)</Label>
-            <Input id="app-url" className="h-11" inputMode="url" placeholder="https://" maxLength={500} value={f.store_url} onChange={(e) => set("store_url", e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="app-steps">Instruções / tutorial</Label>
-            <Textarea id="app-steps" rows={6} required maxLength={4000} value={f.tutorial_steps} onChange={(e) => set("tutorial_steps", e.target.value)}
-              placeholder={"Abra a loja de aplicativos da sua TV\nPesquise por *Nome do App* e instale\nMe envie o código que aparece na tela"} />
-            <p className="text-xs text-muted-foreground">Use *asteriscos* para negrito no WhatsApp.</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="app-tpl">Mensagem personalizada (opcional)</Label>
-            <Textarea id="app-tpl" rows={4} maxLength={4000} value={f.whatsapp_template} onChange={(e) => set("whatsapp_template", e.target.value)} />
-            <p className="text-xs text-muted-foreground">Variáveis: {"{app} {categoria} {passos} {codigo} {link}"}. Vazio = mensagem padrão.</p>
-          </div>
-          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-            <Label htmlFor="app-active">Ativo</Label>
-            <Switch id="app-active" checked={f.is_active} onCheckedChange={(v) => set("is_active", v)} />
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="app-url">Link da loja / download (opcional)</Label>
+              <Input id="app-url" className="h-11" inputMode="url" placeholder="https://" maxLength={500} value={f.store_url} onChange={(e) => set("store_url", e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="app-steps">Instruções / tutorial</Label>
+              <Textarea id="app-steps" rows={8} className="min-h-40" required maxLength={4000} value={f.tutorial_steps} onChange={(e) => set("tutorial_steps", e.target.value)}
+                placeholder={"Abra a loja de aplicativos da sua TV\nPesquise por *Nome do App* e instale\nMe envie o código que aparece na tela"} />
+              <p className="text-xs text-muted-foreground">Um passo por linha. Use *asteriscos* para negrito no WhatsApp.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="app-tpl">Mensagem personalizada (opcional)</Label>
+              <Textarea id="app-tpl" rows={4} className="min-h-24" maxLength={4000} value={f.whatsapp_template} onChange={(e) => set("whatsapp_template", e.target.value)} />
+              <p className="text-xs text-muted-foreground">Variáveis: {"{app} {categoria} {passos} {codigo} {link}"}. Vazio = mensagem padrão.</p>
+            </div>
           </div>
         </form>
         <DialogFooter className="gap-2 sm:gap-2">
